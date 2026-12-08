@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>月謝・振替ノート</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#2f6f5e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="月謝ノート">
+<style>
+  :root { --bg:#f7f6f2; --card:#fff; --ink:#222; --sub:#666; --line:#ddd; --accent:#2f6f5e; --warn:#b54a2a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1b1c1e; --card:#26282b; --ink:#eee; --sub:#aaa; --line:#3a3c40; --accent:#6fc2a8; --warn:#f08a6a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif; font-size:16px; }
+  header { padding:16px; }
+  h1 { font-size:20px; margin:0; }
+  .note { color:var(--sub); font-size:13px; margin:4px 0 0; }
+  main { padding:0 16px 40px; max-width:640px; margin:0 auto; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  label { display:block; font-size:13px; color:var(--sub); margin-top:8px; }
+  input, select, textarea, button { font:inherit; width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
+  button { background:var(--accent); color:#fff; border:none; margin-top:10px; font-weight:600; }
+  button.sub { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .row { display:flex; gap:8px; } .row > * { flex:1; }
+  ul { list-style:none; padding:0; margin:0; }
+  li { padding:8px 0; border-bottom:1px solid var(--line); font-size:14px; display:flex; justify-content:space-between; gap:8px; }
+  li button.edit { color:var(--accent); border-color:var(--accent); }
+  li button { width:auto; margin:0; padding:4px 10px; background:transparent; color:var(--warn); border:1px solid var(--warn); font-size:12px; }
+  .stat { font-size:14px; line-height:1.8; }
+  .expired { color:var(--warn); }
+  textarea { min-height:220px; font-size:14px; }
+  nav { position:sticky; top:0; z-index:1; display:flex; gap:6px; padding:8px 16px; background:var(--bg); border-bottom:1px solid var(--line); max-width:640px; margin:0 auto 14px; }
+  nav button { margin:0; padding:10px 4px; background:transparent; color:var(--sub); border:1px solid var(--line); font-size:14px; }
+  nav button[aria-selected="true"] { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .tab[hidden] { display:none; }
+  .filebtn { display:block; text-align:center; margin-top:10px; padding:10px; border:1px solid var(--accent); border-radius:8px; color:var(--accent); font-weight:600; font-size:16px; cursor:pointer; }
+  .filebtn input { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>月謝・振替ノート</h1>
+  <p class="note">データはこの端末の中だけに保存されます（外部には送りません）。生徒は本名ではなく、イニシャルやニックネームで登録してください。<span id="appNote" hidden>振替の期限の3日前の朝9時に通知でお知らせします。</span></p>
+</header>
+<nav role="tablist">
+  <button role="tab" data-tab="record">授業を記録</button>
+  <button role="tab" data-tab="status">状況・連絡文</button>
+  <button role="tab" data-tab="students">生徒を登録</button>
+</nav>
+<main>
+ <div class="tab" id="tab-students" hidden>
+  <section>
+    <h2 id="sTitle">生徒を登録</h2>
+    <label>呼び名（例：Aくん）<input id="sName"></label>
+    <div class="row">
+      <label>料金の型<select id="sType"><option value="monthly">月額固定</option><option value="perLesson">1回いくら</option></select></label>
+      <label>金額（円）<input id="sAmount" type="number" inputmode="numeric" min="0"></label>
+    </div>
+    <label>振替の期限（欠席から何日以内）<input id="sDays" type="number" inputmode="numeric" value="30" min="1"></label>
+    <button id="addStudent">登録する</button>
+    <button class="sub" id="cancelEdit" hidden>直すのをやめる</button>
+  </section>
+  <section>
+    <h2>登録済みの生徒</h2>
+    <ul id="studentList"></ul>
+  </section>
+  <section>
+    <h2>バックアップ</h2>
+    <button class="sub" id="export">データを書き出す（JSON）</button>
+    <p class="note" id="exportAppNote" hidden>アプリでは共有の画面が開きます。「"ファイル"に保存」を選ぶと、iPhone の「ファイル」アプリに残せます。</p>
+    <label class="filebtn">書き出したファイルを読み込む<input id="import" type="file" accept="application/json"></label>
+  </section>
+ </div>
+
+ <div class="tab" id="tab-record" hidden>
+  <section>
+    <h2>授業を記録</h2>
+    <label>生徒<select id="lStudent"></select></label>
+    <div class="row">
+      <label>日付<input id="lDate" type="date"></label>
+      <label>種類<select id="lKind"></select></label>
+    </div>
+    <button id="addLesson">記録する</button>
+    <p class="note" id="recordDone"></p>
+  </section>
+ </div>
+
+ <div class="tab" id="tab-status" hidden>
+  <section>
+    <h2>生徒ごとの状況</h2>
+    <div class="row">
+      <label>生徒<select id="vStudent"></select></label>
+      <label>月<select id="vMonth"></select></label>
+    </div>
+    <div id="summary" class="stat"></div>
+    <h2 style="margin-top:12px">この月の記録</h2>
+    <ul id="lessonList"></ul>
+  </section>
+
+  <section>
+    <h2>保護者への連絡文</h2>
+    <textarea id="message" readonly></textarea>
+    <button id="copy">コピーする</button>
+  </section>
+ </div>
+</main>
+<script src="logic.js"></script>
+<script>
+(function () {
+  "use strict";
+  const KEY = "tutor-fee-note-v1";
+  const $ = (id) => document.getElementById(id);
+  let data = { students: [], lessons: [] };
+  try { const raw = localStorage.getItem(KEY); if (raw) data = FeeLogic.normalizeData(JSON.parse(raw)); }
+  catch (e) { try { localStorage.setItem(KEY + "-broken-" + Date.now(), localStorage.getItem(KEY) || ""); } catch (e2) {} }
+
+  // アプリ版（iPhone）のときだけ使う機能。ブラウザで開いたときは何もしない。
+  const Cap = window.Capacitor;
+  const isApp = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+  const Prefs = isApp && Cap.Plugins ? Cap.Plugins.Preferences : null;
+  const Notif = isApp && Cap.Plugins ? Cap.Plugins.LocalNotifications : null;
+
+  // アプリ版は、iPhoneが容量不足のときに消されにくい保存場所（Preferences）にも保存する
+  async function loadApp() {
+    if (!Prefs) return;
+    try {
+      const r = await Prefs.get({ key: KEY });
+      if (r && r.value) data = FeeLogic.normalizeData(JSON.parse(r.value));
+    } catch (e) {}
+  }
+
+  // 振替期限の通知を、いまのデータに合わせて入れ直す（期限の3日前の朝9時）
+  let permAsked = false;
+  async function syncNotifications() {
+    if (!Notif) return;
+    try {
+      const list = FeeLogic.reminderSchedule(data.students, data.lessons, today(), 3).slice(0, 60);
+      const pending = await Notif.getPending();
+      if (pending && pending.notifications && pending.notifications.length) {
+        await Notif.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
+      }
+      if (!list.length) return;
+      let perm = await Notif.checkPermissions();
+      if (perm.display !== "granted" && !permAsked) { permAsked = true; perm = await Notif.requestPermissions(); }
+      if (perm.display !== "granted") return;
+      await Notif.schedule({
+        notifications: list.map((n) => {
+          const [y, m, d] = n.date.split("-").map(Number);
+          return { id: n.id, title: n.title, body: n.body, schedule: { at: new Date(y, m - 1, d, 9, 0, 0) } };
+        }),
+      });
+    } catch (e) { console.warn("通知の設定に失敗しました", e); }
+  }
+
+  function save() {
+    const text = JSON.stringify(data);
+    try { localStorage.setItem(KEY, text); } catch (e) {}
+    if (Prefs) Prefs.set({ key: KEY, value: text }).catch(() => {});
+    syncNotifications();
+  }
+
+  const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  $("lDate").value = today();
+  // 月の選択肢：記録のある月と今月（新しい順）
+  function fillMonths(want) {
+    const sel = $("vMonth");
+    const cur = want || sel.value || today().slice(0, 7);
+    const set = new Set(data.lessons.map((l) => l.date.slice(0, 7)));
+    set.add(today().slice(0, 7)); set.add(cur);
+    sel.innerHTML = "";
+    [...set].sort().reverse().forEach((m) => sel.add(new Option(m.slice(0, 4) + "年" + Number(m.slice(5, 7)) + "月", m)));
+    sel.value = cur;
+  }
+  for (const [k, v] of Object.entries(FeeLogic.KINDS)) $("lKind").add(new Option(v, k));
+
+  function fillStudents() {
+    for (const sel of [$("lStudent"), $("vStudent")]) {
+      const cur = sel.value; sel.innerHTML = "";
+      data.students.forEach((s) => sel.add(new Option(s.name, s.id)));
+      if (cur) sel.value = cur;
+    }
+  }
+
+  function showTab(name) {
+    document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+    document.querySelectorAll(".tab").forEach((t) => { t.hidden = t.id !== "tab-" + name; });
+    $("recordDone").textContent = "";
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("nav button").forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+
+  function renderStudentList() {
+    $("studentList").innerHTML = "";
+    if (!data.students.length) { const li = document.createElement("li"); li.textContent = "まだいません"; $("studentList").appendChild(li); return; }
+    data.students.forEach((s) => {
+      const li = document.createElement("li");
+      const span = document.createElement("span");
+      span.textContent = s.name + "　" + (s.feeType === "perLesson" ? "1回 " : "月額 ") + (Number(s.amount) || 0).toLocaleString("ja-JP") + "円・振替" + s.makeupDays + "日以内";
+      const ed = document.createElement("button"); ed.textContent = "直す"; ed.className = "edit";
+      ed.onclick = () => startEdit(s.id);
+      const del = document.createElement("button"); del.textContent = "消す";
+      del.onclick = () => {
+        const n = data.lessons.filter((l) => l.studentId === s.id).length;
+        if (!confirm(s.name + " と、その授業の記録 " + n + " 件を消しますか？（元に戻せません）")) return;
+        data.students = data.students.filter((x) => x.id !== s.id);
+        data.lessons = data.lessons.filter((l) => l.studentId !== s.id);
+        if (editingId === s.id) endEdit();
+        save(); render();
+      };
+      const btns = document.createElement("span"); btns.style.display = "flex"; btns.style.gap = "6px"; btns.append(ed, del);
+      li.append(span, btns); $("studentList").appendChild(li);
+    });
+  }
+
+  function render() {
+    fillStudents();
+    renderStudentList();
+    const st = data.students.find((s) => s.id === $("vStudent").value);
+    if (!st) { $("summary").textContent = "まず生徒を登録してください。"; $("lessonList").innerHTML = ""; $("message").value = ""; return; }
+    fillMonths();
+    const month = $("vMonth").value;
+    const sum = FeeLogic.monthSummary(st, data.lessons, month);
+    const mk = FeeLogic.makeupStatus(st, data.lessons, today());
+    const rem = mk.remaining.map((o) => o.deadline.slice(5).replace("-", "/") + "まで").join("、");
+    $("summary").innerHTML = "";
+    const add = (t, cls) => { const d = document.createElement("div"); d.textContent = t; if (cls) d.className = cls; $("summary").appendChild(d); };
+    add("授業回数：" + sum.taught + "回（うち振替 " + sum.makeupDone + "回）");
+    add("お休み：" + sum.absent + "回／講師都合：" + sum.teacherOff + "回");
+    add("振替の残り：" + mk.remaining.length + "回" + (rem ? "（" + rem + "）" : ""));
+    if (mk.expired.length) add("期限切れの振替：" + mk.expired.length + "回", "expired");
+    add("月謝：" + sum.fee.toLocaleString("ja-JP") + "円");
+
+    $("lessonList").innerHTML = "";
+    data.lessons.map((l, i) => ({ l, i }))
+      .filter(({ l }) => l.studentId === st.id && l.date.slice(0, 7) === month)
+      .sort((a, b) => (a.l.date < b.l.date ? -1 : 1))
+      .forEach(({ l, i }) => {
+        const li = document.createElement("li");
+        const span = document.createElement("span");
+        span.textContent = l.date.slice(5).replace("-", "/") + "　" + FeeLogic.KINDS[l.kind];
+        const del = document.createElement("button");
+        del.textContent = "消す";
+        del.onclick = () => { if (confirm("この記録を消しますか？")) { data.lessons.splice(i, 1); save(); render(); } };
+        li.append(span, del); $("lessonList").appendChild(li);
+      });
+    $("message").value = FeeLogic.parentMessage(st, data.lessons, month, today());
+  }
+
+  let editingId = null;
+  function startEdit(id) {
+    const s = data.students.find((x) => x.id === id); if (!s) return;
+    editingId = id;
+    $("sName").value = s.name; $("sType").value = s.feeType; $("sAmount").value = s.amount; $("sDays").value = s.makeupDays;
+    $("sTitle").textContent = "生徒を直す（" + s.name + "）"; $("addStudent").textContent = "保存する"; $("cancelEdit").hidden = false;
+    window.scrollTo(0, 0);
+  }
+  function endEdit() {
+    editingId = null; $("sName").value = ""; $("sAmount").value = ""; $("sDays").value = 30; $("sType").value = "monthly";
+    $("sTitle").textContent = "生徒を登録"; $("addStudent").textContent = "登録する"; $("cancelEdit").hidden = true;
+  }
+  $("cancelEdit").onclick = endEdit;
+
+  $("addStudent").onclick = () => {
+    const name = $("sName").value.trim();
+    if (!name) { alert("呼び名を入れてください"); return; }
+    if (editingId) {
+      const s = data.students.find((x) => x.id === editingId);
+      if (s) Object.assign(s, { name, feeType: $("sType").value, amount: Number($("sAmount").value) || 0, makeupDays: Number($("sDays").value) || 30 });
+      endEdit(); save(); render();
+      return;
+    }
+    const s = { id: Date.now().toString(36), name, feeType: $("sType").value, amount: Number($("sAmount").value) || 0, makeupDays: Number($("sDays").value) || 30 };
+    data.students.push(s); save();
+    $("sName").value = ""; $("sAmount").value = "";
+    fillStudents(); $("vStudent").value = s.id; $("lStudent").value = s.id; render();
+    showTab("record");
+  };
+  $("addLesson").onclick = () => {
+    if (!$("lStudent").value || !$("lDate").value) { alert("生徒と日付を選んでください"); return; }
+    data.lessons.push({ studentId: $("lStudent").value, date: $("lDate").value, kind: $("lKind").value });
+    save(); $("vStudent").value = $("lStudent").value; fillMonths($("lDate").value.slice(0, 7)); render();
+    const name = $("lStudent").selectedOptions[0].text;
+    $("recordDone").textContent = "記録しました：" + name + "　" + $("lDate").value.slice(5).replace("-", "/") + "　" + FeeLogic.KINDS[$("lKind").value];
+  };
+  $("vStudent").onchange = render; $("vMonth").onchange = render;
+  $("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText($("message").value); alert("コピーしました"); }
+    catch (e) { $("message").select(); document.execCommand("copy"); }
+  };
+  $("export").onclick = async () => {
+    const name = "tutor-fee-note-" + today() + ".json";
+    const json = JSON.stringify(data, null, 2);
+    // アプリ版：iPhone アプリの中ではブラウザのダウンロードが使えないので、
+    // いったんアプリ内の一時フォルダに保存し、iPhone の共有シート（「"ファイル"に保存」・AirDrop・メールなど）で渡す。
+    const Files = isApp && Cap.Plugins ? Cap.Plugins.Filesystem : null;
+    const Share = isApp && Cap.Plugins ? Cap.Plugins.Share : null;
+    if (Files && Share) {
+      try {
+        const r = await Files.writeFile({ path: name, data: json, directory: "CACHE", encoding: "utf8" });
+        await Share.share({ title: "月謝・振替ノートのバックアップ", url: r.uri, dialogTitle: "バックアップの保存先を選ぶ" });
+      } catch (err) {
+        // 共有シートを閉じただけのときは何もしない
+        if (!/cancel/i.test(String(err && (err.message || err)))) alert("書き出せませんでした：" + (err && err.message ? err.message : err));
+      }
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    a.download = name; a.click();
+  };
+  $("import").onchange = (e) => {
+    const f = e.target.files[0]; e.target.value = ""; // 同じファイルをもう一度選べるように
+    if (!f) return;
+    f.text().then((t) => {
+      let d;
+      try { d = FeeLogic.normalizeData(JSON.parse(t)); } catch (err) { alert("読み込めないファイルです"); return; }
+      if (confirm("今のデータを、読み込んだデータで置き換えますか？（生徒 " + d.students.length + " 人・記録 " + d.lessons.length + " 件）")) { data = d; save(); render(); }
+    });
+  };
+  if (isApp) { $("appNote").hidden = false; $("exportAppNote").hidden = false; }
+  // Web版（https で公開したとき）だけ、オフライン用の仕組みを登録する。アプリ版とファイルで開いたときは使わない。
+  if (!isApp && "serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+  loadApp().then(() => {
+    try { render(); } catch (e) { console.error(e); }
+    showTab(data.students.length ? "record" : "students");
+    syncNotifications();
+  });
+})();
+</script>
+</body>
+</html>

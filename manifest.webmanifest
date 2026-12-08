@@ -1,0 +1,16 @@
+{
+  "name": "月謝・振替ノート",
+  "short_name": "月謝ノート",
+  "description": "個人契約の家庭教師のための、授業回数・振替・月謝の記録",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f6f2",
+  "theme_color": "#2f6f5e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
