@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // このnameはCloudflareのWorkerプロジェクト名。CloudflareのGit連携を設定した後に変更しないこと。
+  // 変更しても既存のWorkerプロジェクトはリネームされず、Git連携は変更前の名前のWorkerへデプロイし続ける。
+  // 結果として本番URLとこのファイルの記述がズレる。詳細はAGENTS.mdの「Cloudflare Workers / D1」を参照。
+  "name": "tokyo-team-z",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-08-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

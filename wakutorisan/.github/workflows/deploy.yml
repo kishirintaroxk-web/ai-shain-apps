@@ -1,0 +1,19 @@
+name: Register Production URL
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  register-url:
+    name: Link Variable URL to Deployment
+    runs-on: ubuntu-latest
+
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+
+    steps:
+      - name: Dummy Step
+        run: echo "Successfully registered production URL from variables!"

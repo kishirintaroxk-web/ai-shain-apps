@@ -1,0 +1,14 @@
+node_modules
+.next
+.open-next
+dist
+.DS_Store
+*.local
+*.log
+.env
+.env.*
+!.env.example
+.wrangler
+.dev.vars*
+!.dev.vars.example
+coverage
