@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コマ給ノート</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#4a3f8f">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="コマ給ノート">
+<script>
+  // 画面の色（自動／明るい／暗い）を、表示の前に決める（ちらつかないように）
+  try { const t = localStorage.getItem("koma-note-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  /* 夜の職員室のノート：落ち着いた藍色をアクセントに、灰色は少し紫寄りに */
+  :root { --bg:#f5f4fa; --card:#ffffff; --ink:#22202c; --sub:#5f5b6e; --line:#dddbe6; --accent:#4a3f8f; --onaccent:#ffffff; --warn:#a3361f; --warnbg:#fff1ea; --good:#1b6b35; --bar:#b9b2e3; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#18171d; --card:#24232b; --ink:#ecebf2; --sub:#aaa7b8; --line:#3a3844; --accent:#b3a8f5; --onaccent:#1b1630; --warn:#ff9c8a; --warnbg:#3a2722; --good:#7fd69b; --bar:#5a5196; color-scheme: dark; } }
+  :root[data-theme="dark"] { --bg:#18171d; --card:#24232b; --ink:#ecebf2; --sub:#aaa7b8; --line:#3a3844; --accent:#b3a8f5; --onaccent:#1b1630; --warn:#ff9c8a; --warnbg:#3a2722; --good:#7fd69b; --bar:#5a5196; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { overflow-x:hidden; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif; font-size:16px; }
+  header { padding:16px 16px 4px; max-width:640px; margin:0 auto; }
+  h1 { font-size:20px; margin:0; }
+  .note { color:var(--sub); font-size:13px; margin:4px 0 0; line-height:1.55; overflow-wrap:anywhere; }
+  nav { position:sticky; top:0; z-index:2; display:flex; gap:6px; padding:8px 16px; background:var(--bg); border-bottom:1px solid var(--line); max-width:640px; margin:0 auto 14px; }
+  nav button { margin:0; padding:10px 4px; background:transparent; color:var(--sub); border:1px solid var(--line); font-size:14px; }
+  nav button[aria-selected="true"] { background:var(--accent); color:var(--onaccent); border-color:var(--accent); }
+  main { padding:0 16px 40px; max-width:640px; margin:0 auto; }
+  [hidden] { display:none !important; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  h3 { font-size:14px; margin:14px 0 6px; color:var(--sub); }
+  label { display:block; font-size:13px; color:var(--sub); margin-top:8px; }
+  input, select, textarea, button { font:inherit; width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
+  input[aria-invalid="true"] { border-color:var(--warn); }
+  button { background:var(--accent); color:var(--onaccent); border:none; margin-top:10px; font-weight:600; cursor:pointer; }
+  button.sub { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .row { display:flex; gap:8px; } .row > * { flex:1; min-width:0; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 8px; } .grid2 > * { min-width:0; }
+  ul { list-style:none; padding:0; margin:0; }
+  li { padding:9px 0; border-bottom:1px solid var(--line); font-size:14px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  li > span:first-child { min-width:0; overflow-wrap:anywhere; }
+  li.empty { color:var(--sub); display:block; }
+  .btns { display:flex; gap:6px; flex-shrink:0; }
+  li button { width:auto; margin:0; padding:6px 10px; background:transparent; color:var(--warn); border:1px solid var(--warn); font-size:12px; }
+  li button.edit { color:var(--accent); border-color:var(--accent); }
+  .big { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 6px; }
+  .big div { background:var(--bg); border-radius:10px; padding:10px; min-width:0; }
+  .big b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .big span { font-size:12px; color:var(--sub); }
+  .big small { display:block; font-size:12px; color:var(--sub); margin-top:2px; }
+  .stat { font-size:14px; line-height:1.8; }
+  .kv { display:flex; justify-content:space-between; gap:8px; font-size:14px; padding:3px 0; font-variant-numeric:tabular-nums; }
+  .kv span:first-child { color:var(--sub); }
+  .barrow { display:grid; grid-template-columns:7.5em 1fr 4.5em; gap:6px; align-items:center; font-size:13px; padding:3px 0; }
+  .barrow .track { height:10px; background:var(--bg); border-radius:5px; overflow:hidden; }
+  .barrow .fill { height:100%; background:var(--bar); }
+  .barrow span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  .alert { background:var(--warnbg); color:var(--warn); border-radius:8px; padding:10px; font-size:14px; line-height:1.6; margin-top:8px; }
+  .alert ul { margin:4px 0 0; } .alert li { border:none; padding:2px 0; display:list-item; list-style:"・"; margin-left:1em; }
+  .ok { color:var(--good); font-size:14px; margin-top:8px; }
+  textarea { min-height:170px; font-size:14px; }
+  .done { color:var(--accent); font-size:13px; margin:6px 0 0; }
+  .preview { font-size:13px; color:var(--sub); margin:8px 0 0; }
+  .empty-guide { text-align:center; line-height:1.7; }
+  details summary { cursor:pointer; color:var(--accent); font-size:14px; margin-top:12px; }
+  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom, 0px)); background:var(--ink); color:var(--bg); padding:10px 16px; border-radius:999px; font-size:14px; z-index:20; max-width:calc(100% - 32px); }
+  .ask { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:30; padding:16px; }
+  .ask > div { background:var(--card); color:var(--ink); border-radius:12px; padding:16px; max-width:420px; width:100%; max-height:calc(100% - 32px); overflow:auto; }
+  .ask p { margin:0 0 6px; line-height:1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>コマ給ノート</h1>
+  <p class="note" id="headNote">塾講師のコマ数と、授業の外で働いた時間を記録して、「実質の時給」を確かめるためのノートです。データはこの端末の中だけに保存されます。</p>
+</header>
+<nav role="tablist">
+  <button role="tab" data-tab="record">記録する</button>
+  <button role="tab" data-tab="month">月のまとめ</button>
+  <button role="tab" data-tab="setup">勤務先・設定</button>
+</nav>
+<main>
+ <div class="tab" id="tab-record" hidden>
+  <section id="recEmpty" class="empty-guide" hidden>
+    <h2>はじめに</h2>
+    <p class="note">まず、働いている塾（勤務先）のコマ給と1コマの長さを登録してください。掛け持ちなら、あとで何か所でも足せます。</p>
+    <button id="goSetup">勤務先を登録する</button>
+  </section>
+  <section id="recForm">
+    <h2 id="recTitle">今日の記録</h2>
+    <div class="row">
+      <label>日付<input type="date" id="rDate"></label>
+      <label>勤務先<select id="rWp"></select></label>
+    </div>
+    <label>コマ数<input type="number" id="rKoma" inputmode="decimal" min="0" max="20" step="0.5" value="1"></label>
+    <h2 style="margin-top:14px">授業の外で働いた時間（分）</h2>
+    <p class="note">「1時間」なら 60 と入れます。なければ 0 のままで大丈夫です。</p>
+    <div class="grid2" id="extraInputs"></div>
+    <label>そのうち、業務給（授業外の給料）が出た時間（分）<input type="number" id="rPaid" inputmode="numeric" min="0" value="0"></label>
+    <p class="preview" id="recPreview"></p>
+    <div id="recErr" role="alert"></div>
+    <button id="addRec">記録する</button>
+    <button class="sub" id="cancelRec" hidden>直すのをやめる</button>
+    <p class="done" id="recDone" role="status"></p>
+  </section>
+ </div>
+
+ <div class="tab" id="tab-month" hidden>
+  <section id="monthEmpty" class="empty-guide" hidden>
+    <p class="note">まず「勤務先・設定」で勤務先を登録してください。</p>
+    <button id="goSetup2">勤務先を登録する</button>
+  </section>
+  <div id="monthBody">
+  <section>
+    <div class="row">
+      <label>勤務先<select id="mWp"></select></label>
+      <label>月<select id="mMonth"></select></label>
+    </div>
+    <div class="big">
+      <div><span>授業外も含めた実質時給</span><b id="realHourly">-</b><small id="realDiff"></small></div>
+      <div><span>支給見込み（交通費込み）</span><b id="total">-</b><small id="totalSub"></small></div>
+    </div>
+    <div id="mAlert"></div>
+    <div id="mStat"></div>
+  </section>
+  <section>
+    <h2>この月の記録</h2>
+    <ul id="recList"></ul>
+  </section>
+  <section>
+    <h2>月の記録（テキスト）</h2>
+    <p class="note">自分の控えとして保存したり、勤務先に確認するときのメモに使えます。</p>
+    <textarea id="report" readonly></textarea>
+    <button id="copy">コピーする</button>
+    <button class="sub" id="csvMonth">この月の記録を表（CSV）で保存</button>
+  </section>
+  </div>
+ </div>
+
+ <div class="tab" id="tab-setup" hidden>
+  <section>
+    <h2 id="wTitle">勤務先を登録</h2>
+    <label>名前（例：A塾）<input id="wName" maxlength="40"></label>
+    <div class="grid2">
+      <label>コマ給（円）<input type="number" id="wKomaPay" inputmode="numeric" min="1"></label>
+      <label>1コマの長さ（分）<input type="number" id="wKomaMin" inputmode="numeric" min="1" value="80"></label>
+      <label>業務給（授業外の時給・円）<input type="number" id="wWorkPay" inputmode="numeric" min="0" value="0"></label>
+      <label>交通費（1日・円）<input type="number" id="wTravel" inputmode="numeric" min="0" value="0"></label>
+    </div>
+    <div id="wErr" role="alert"></div>
+    <button id="saveWp">登録する</button>
+    <button class="sub" id="cancelWp" hidden>直すのをやめる</button>
+    <p class="note">コマ給などを変えても、すでにある記録はそのときの金額のまま計算されます（変更はこれからの記録に使われます）。</p>
+  </section>
+  <section>
+    <h2>登録済みの勤務先</h2>
+    <ul id="wpList"></ul>
+  </section>
+  <section>
+    <h2>比べる最低賃金</h2>
+    <label>あなたの都道府県の最低賃金（円）<input type="number" id="minWage" inputmode="numeric" min="500" max="5000"></label>
+    <div id="mwErr" role="alert"></div>
+    <p class="note">初期値の1,177円は、2026年度の地域別最低賃金の全国加重平均です（東京都1,280円〜宮崎県1,085円）。都道府県ごとの金額は厚生労働省のページで確認してください。<br>出典：厚生労働省「令和8年度地域別最低賃金」https://www.mhlw.go.jp/stf/newpage_75950.html</p>
+    <button class="sub" id="saveMin">保存</button>
+  </section>
+  <section>
+    <h2>画面の色</h2>
+    <select id="theme" aria-label="画面の色">
+      <option value="auto">端末の設定に合わせる</option>
+      <option value="light">明るい</option>
+      <option value="dark">暗い</option>
+    </select>
+  </section>
+  <section>
+    <h2>バックアップ・書き出し</h2>
+    <button class="sub" id="export">データを書き出す（JSON・バックアップ用）</button>
+    <label class="sub" style="display:block;text-align:center;margin-top:10px;padding:10px;border:1px solid var(--accent);border-radius:8px;color:var(--accent);font-weight:600;font-size:16px">書き出したファイルを読み込む<input id="import" type="file" accept="application/json,.json" hidden></label>
+    <details>
+      <summary>コピーしておいたデータを貼り付けて戻す</summary>
+      <textarea id="pasteBox" style="min-height:70px;margin-top:8px" aria-label="バックアップのデータ"></textarea>
+      <button class="sub" id="pasteLoad">貼り付けたデータで戻す</button>
+    </details>
+    <button class="sub" id="csvAll">すべての記録を表（CSV）で保存</button>
+    <p class="note">CSV は Excel や Google スプレッドシートで開けます。</p>
+  </section>
+ </div>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="ask" id="ask" hidden><div role="dialog" aria-modal="true" aria-labelledby="askMsg"><p id="askMsg"></p><textarea id="askText" readonly hidden style="min-height:120px"></textarea><div class="row"><button class="sub" id="askNo">やめる</button><button id="askYes">はい</button></div></div></div>
+<script src="logic.js"></script>
+<script>
+(function () {
+  "use strict";
+  const KEY = "koma-note-v1";
+  // ファイルを保存できる環境か（claude.ai の試用版では false にして、コピーする形にする）
+  const CAN_DOWNLOAD = true;
+  const $ = (id) => document.getElementById(id);
+  const L = window.KomaLogic;
+  const ALL = "__all";
+  let data = { workplaces: [], records: [], minWage: L.DEFAULT_MIN_WAGE };
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) data = L.normalizeData(JSON.parse(raw));
+  } catch (e) {
+    // 保存データが壊れていたら、別の名前で残して、空の状態から始める
+    try { localStorage.setItem(KEY + "-broken-" + Date.now(), localStorage.getItem(KEY) || ""); } catch (e2) {}
+  }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { notify("保存できませんでした。ブラウザの設定を確かめてください"); } };
+  const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const yen = (n) => n.toLocaleString("ja-JP") + "円";
+  const md = (d) => Number(d.slice(5, 7)) + "/" + Number(d.slice(8, 10));
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  // 数字の欄の中身（「e」など数字にならない入力は、そのまま NaN になるように印を付ける）
+  const val = (id) => { const i = $(id); return i.validity && i.validity.badInput ? "x" : i.value; };
+
+  // ---- ページの中で知らせる・確かめる ----
+  let toastTimer;
+  function notify(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2600); }
+  function ask(msg, opts) {
+    opts = opts || {};
+    return new Promise((resolve) => {
+      $("askMsg").textContent = msg; $("askText").hidden = !opts.text; $("askText").value = opts.text || "";
+      $("askYes").textContent = opts.yes || "はい"; $("askNo").hidden = !!opts.only;
+      $("ask").hidden = false; $("askYes").focus();
+      const done = (v) => { $("ask").hidden = true; $("askYes").onclick = $("askNo").onclick = null; resolve(v); };
+      $("askYes").onclick = () => done(true); $("askNo").onclick = () => done(false);
+    });
+  }
+  function showErrors(box, errs) {
+    $(box).innerHTML = "";
+    if (!errs.length) return;
+    const d = el("div", "alert"); d.appendChild(el("b", null, "入力を確かめてください"));
+    const ul = el("ul"); errs.forEach((e) => ul.appendChild(el("li", null, e))); d.appendChild(ul); $(box).appendChild(d);
+  }
+  async function copyText(text, okMsg) {
+    try { await navigator.clipboard.writeText(text); notify(okMsg || "コピーしました"); return true; }
+    catch (e) { await ask("自動でコピーできませんでした。下の文字を長押しして、全部選んでコピーしてください。", { text, yes: "閉じる", only: true }); return false; }
+  }
+  // ファイルとして保存（できない環境では、コピーする形にする）
+  function saveFile(name, text, mime) {
+    if (CAN_DOWNLOAD) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+      a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      notify("「" + name + "」を保存しました");
+    } else copyText(text, "コピーしました。メモアプリなどに貼り付けて保存してください");
+  }
+
+  // ---- 画面の色 ----
+  function applyTheme(t) {
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    try { if (t === "light" || t === "dark") localStorage.setItem("koma-note-theme", t); else localStorage.removeItem("koma-note-theme"); } catch (e) {}
+  }
+  $("theme").value = document.documentElement.dataset.theme || "auto";
+  $("theme").onchange = () => applyTheme($("theme").value);
+
+  // ---- タブ ----
+  function showTab(name) {
+    document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+    document.querySelectorAll(".tab").forEach((t) => { t.hidden = t.id !== "tab-" + name; });
+    $("recDone").textContent = ""; window.scrollTo(0, 0);
+    // 日付をまたいで開きっぱなしでも、自動で入れた日付は今日にそろえる
+    if (name === "record" && editingRec == null && $("rDate").value === autoDate) { autoDate = today(); $("rDate").value = autoDate; }
+  }
+  document.querySelectorAll("nav button").forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+  $("goSetup").onclick = $("goSetup2").onclick = () => { showTab("setup"); $("wName").focus(); };
+
+  // 授業外の時間の入力欄
+  for (const [k, v] of Object.entries(L.EXTRA_KINDS)) {
+    const lab = el("label", null, v);
+    const inp = document.createElement("input"); inp.type = "number"; inp.min = "0"; inp.inputMode = "numeric"; inp.id = "x-" + k; inp.value = "0";
+    lab.appendChild(inp); $("extraInputs").appendChild(lab);
+  }
+  let autoDate = today();
+  $("rDate").value = autoDate;
+  $("minWage").value = data.minWage;
+
+  function fillWps() {
+    const cur = $("rWp").value; $("rWp").innerHTML = "";
+    data.workplaces.forEach((w) => $("rWp").add(new Option(w.name, w.id)));
+    if (cur && data.workplaces.some((w) => w.id === cur)) $("rWp").value = cur;
+    const mcur = $("mWp").value; $("mWp").innerHTML = "";
+    if (data.workplaces.length >= 2) $("mWp").add(new Option("すべての勤務先（合計）", ALL));
+    data.workplaces.forEach((w) => $("mWp").add(new Option(w.name, w.id)));
+    if (mcur && [...$("mWp").options].some((o) => o.value === mcur)) $("mWp").value = mcur;
+  }
+  function fillMonths(want) {
+    const sel = $("mMonth"); const cur = want || sel.value || today().slice(0, 7);
+    const set = new Set(data.records.map((r) => r.date.slice(0, 7))); set.add(today().slice(0, 7)); set.add(cur);
+    sel.innerHTML = "";
+    [...set].sort().reverse().forEach((m) => sel.add(new Option(m.slice(0, 4) + "年" + Number(m.slice(5, 7)) + "月", m)));
+    sel.value = cur;
+  }
+
+  function renderWpList() {
+    $("wpList").innerHTML = "";
+    if (!data.workplaces.length) { $("wpList").appendChild(el("li", "empty", "まだありません。上の欄から登録してください。")); return; }
+    data.workplaces.forEach((w) => {
+      const li = el("li");
+      const span = el("span", null, w.name + "　1コマ" + w.komaMinutes + "分 " + yen(w.komaPay) + (w.workPay ? "・業務給 " + yen(w.workPay) + "/時" : "・業務給なし") + (w.travel ? "・交通費 " + yen(w.travel) + "/日" : ""));
+      const ed = el("button", "edit", "直す"); ed.onclick = () => startEdit(w.id);
+      const del = el("button", null, "消す");
+      del.onclick = async () => {
+        const n = data.records.filter((r) => r.workplaceId === w.id).length;
+        if (!await ask(w.name + " と、その記録 " + n + " 件を消しますか？（元に戻せません）", { yes: "消す" })) return;
+        data.workplaces = data.workplaces.filter((x) => x.id !== w.id);
+        data.records = data.records.filter((r) => r.workplaceId !== w.id);
+        if (editingId === w.id) endEdit();
+        if (editingRec != null) endRecEdit();
+        save(); render(); notify("消しました");
+      };
+      const btns = el("span", "btns"); btns.append(ed, del);
+      li.append(span, btns); $("wpList").appendChild(li);
+    });
+  }
+
+  function kv(parent, k, v) { const d = el("div", "kv"); d.append(el("span", null, k), el("span", null, v)); parent.appendChild(d); }
+
+  function render() {
+    fillWps(); renderWpList(); fillMonths();
+    const hasWp = data.workplaces.length > 0;
+    $("recEmpty").hidden = hasWp; $("recForm").hidden = !hasWp;
+    $("monthEmpty").hidden = hasWp; $("monthBody").hidden = !hasWp;
+    renderPreview();
+    if (!hasWp) { $("report").value = ""; return; }
+    const isAll = $("mWp").value === ALL;
+    const wp = data.workplaces.find((w) => w.id === $("mWp").value);
+    const month = $("mMonth").value;
+    const s = isAll ? L.combinedSummary(data.workplaces, data.records, month, data.minWage) : L.monthSummary(wp, data.records, month, data.minWage);
+    const worked = s.classMin + s.extraMin > 0;
+    $("realHourly").textContent = worked ? yen(s.realHourly) : "-";
+    $("realDiff").textContent = worked && s.classMin > 0 && s.classHourly > s.realHourly ? "授業だけなら " + yen(s.classHourly) + "（" + yen(s.classHourly - s.realHourly) + " 低い）" : (worked ? "授業だけの時給 " + yen(s.classHourly) : "");
+    $("total").textContent = yen(s.total);
+    $("totalSub").textContent = worked ? "出勤 " + s.days + "日・" + s.koma + "コマ" : "";
+
+    // 注意・確認
+    $("mAlert").innerHTML = "";
+    if (s.belowMinWage) {
+      const d = el("div", "alert");
+      d.textContent = (isAll ? "「" + s.belowNames.join("」「") + "」では、授業外の時間も含めた実質時給が" : "授業外の時間も含めると、実質時給（" + yen(s.realHourly) + "）が、") + "設定した最低賃金（" + yen(s.minWage) + "）を下回っている可能性があります。" +
+        "厚生労働省は、塾講師の授業以外の質問対応や報告書作成などの時間は労働時間になる可能性があるとしています。" +
+        "当てはまるかどうかは勤務の実態によるので、まず勤務先に確認し、必要なら労働基準監督署や総合労働相談コーナーに相談してください。";
+      $("mAlert").appendChild(d);
+    } else if (worked) {
+      $("mAlert").appendChild(el("div", "ok", (isAll ? "どの勤務先も、" : "") + "実質時給は、設定した最低賃金（" + yen(s.minWage) + "）以上です。"));
+    }
+
+    // くわしい内訳
+    $("mStat").innerHTML = "";
+    if (worked) {
+      const st = $("mStat");
+      st.appendChild(el("h3", null, "支給見込みの内訳"));
+      kv(st, "コマ給（" + s.koma + "コマ・授業 " + L.hm(s.classMin) + "）", yen(s.komaPayTotal));
+      kv(st, "業務給（" + L.hm(s.paidMin) + "）", yen(s.workPayTotal));
+      kv(st, "交通費（" + s.days + "日）", yen(s.travelTotal));
+      st.appendChild(el("h3", null, "授業外の時間 " + L.hm(s.extraMin) + "（業務給なし " + L.hm(s.unpaidMin) + "）"));
+      const maxK = Math.max(1, ...Object.values(s.byKind));
+      for (const [k, label] of Object.entries(L.EXTRA_KINDS)) {
+        const row = el("div", "barrow"); const tr = el("div", "track"); const f = el("div", "fill"); f.style.width = (s.byKind[k] / maxK * 100) + "%"; tr.appendChild(f);
+        row.append(el("span", null, label), tr, el("span", null, L.hm(s.byKind[k]))); st.appendChild(row);
+      }
+      if (isAll && s.perWorkplace.length) {
+        st.appendChild(el("h3", null, "勤務先ごと"));
+        s.perWorkplace.forEach((p) => kv(st, p.name + (p.belowMinWage ? " ※" : ""), yen(p.total) + "／時給 " + yen(p.realHourly)));
+      }
+    }
+
+    // この月の記録
+    $("recList").innerHTML = "";
+    const names = new Map(data.workplaces.map((w) => [w.id, w.name]));
+    const list = data.records.map((r, i) => ({ r, i })).filter(({ r }) => (isAll ? names.has(r.workplaceId) : r.workplaceId === wp.id) && r.date.slice(0, 7) === month)
+      .sort((a, b) => (a.r.date < b.r.date ? -1 : a.r.date > b.r.date ? 1 : a.i - b.i));
+    if (!list.length) $("recList").appendChild(el("li", "empty", "この月の記録はまだありません。「記録する」から入れてください。"));
+    list.forEach(({ r, i }) => {
+      const li = el("li");
+      li.appendChild(el("span", null, md(r.date) + "　" + (isAll ? names.get(r.workplaceId) + "・" : "") + r.koma + "コマ・授業外 " + L.hm(L.extraMinutes(r))));
+      const ed = el("button", "edit", "直す"); ed.onclick = () => startRecEdit(i);
+      const del = el("button", null, "消す");
+      del.onclick = async () => {
+        if (!await ask(md(r.date) + " の記録を消しますか？", { yes: "消す" })) return;
+        if (editingRec === i) endRecEdit(); else if (editingRec != null && editingRec > i) editingRec--;
+        data.records.splice(i, 1); save(); render(); notify("消しました");
+      };
+      const btns = el("span", "btns"); btns.append(ed, del); li.append(btns); $("recList").appendChild(li);
+    });
+    $("report").value = isAll ? L.combinedReport(data.workplaces, data.records, month, data.minWage) : L.monthReport(wp, data.records, month, data.minWage);
+  }
+
+  // ---- 勤務先の登録・修正 ----
+  let editingId = null;
+  function startEdit(id) {
+    const w = data.workplaces.find((x) => x.id === id); if (!w) return;
+    editingId = id; showErrors("wErr", []);
+    $("wName").value = w.name; $("wKomaPay").value = w.komaPay; $("wKomaMin").value = w.komaMinutes; $("wWorkPay").value = w.workPay; $("wTravel").value = w.travel;
+    $("wTitle").textContent = "勤務先を直す（" + w.name + "）"; $("saveWp").textContent = "保存する"; $("cancelWp").hidden = false; window.scrollTo(0, 0);
+  }
+  function endEdit() {
+    editingId = null; showErrors("wErr", []); $("wName").value = ""; $("wKomaPay").value = ""; $("wKomaMin").value = 80; $("wWorkPay").value = 0; $("wTravel").value = 0;
+    $("wTitle").textContent = "勤務先を登録"; $("saveWp").textContent = "登録する"; $("cancelWp").hidden = true;
+  }
+  $("cancelWp").onclick = endEdit;
+  $("saveWp").onclick = () => {
+    const input = { name: $("wName").value, komaPay: val("wKomaPay"), komaMinutes: val("wKomaMin"), workPay: val("wWorkPay"), travel: val("wTravel") };
+    const errs = L.validateWorkplace(input, data.workplaces, editingId);
+    showErrors("wErr", errs); if (errs.length) return;
+    const v = { name: input.name.trim().slice(0, 40), komaPay: L.parseNum(input.komaPay), komaMinutes: L.parseNum(input.komaMinutes), workPay: L.parseNum(input.workPay), travel: L.parseNum(input.travel) };
+    if (editingId) { Object.assign(data.workplaces.find((x) => x.id === editingId), v); endEdit(); save(); render(); notify("保存しました"); return; }
+    const w = Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, v);
+    data.workplaces.push(w); save(); endEdit(); fillWps(); $("rWp").value = w.id; $("mWp").value = w.id; render(); showTab("record"); notify("「" + w.name + "」を登録しました");
+  };
+  $("saveMin").onclick = () => {
+    const errs = L.validateMinWage(val("minWage")); showErrors("mwErr", errs); if (errs.length) return;
+    data.minWage = L.parseNum(val("minWage")); save(); render(); notify("保存しました");
+  };
+
+  // ---- 記録 ----
+  let editingRec = null;
+  function readRecord() {
+    const extra = {}; for (const k of Object.keys(L.EXTRA_KINDS)) extra[k] = val("x-" + k);
+    return { date: $("rDate").value, workplaceId: $("rWp").value, koma: val("rKoma"), extra, paidMinutes: val("rPaid") };
+  }
+  function renderPreview() {
+    const wp = data.workplaces.find((w) => w.id === $("rWp").value);
+    if (!wp) { $("recPreview").textContent = ""; return; }
+    const r = readRecord(); const koma = Math.max(0, L.parseNum(r.koma) || 0);
+    const ex = Object.values(r.extra).reduce((a, v) => a + Math.max(0, L.parseNum(v) || 0), 0);
+    $("recPreview").textContent = "この日の時間：授業 " + L.hm(koma * L.rateOf({}, wp).komaMinutes) + "＋授業外 " + L.hm(ex);
+  }
+  document.querySelectorAll("#recForm input, #recForm select").forEach((i) => i.addEventListener("input", renderPreview));
+  function clearRecForm() { for (const k of Object.keys(L.EXTRA_KINDS)) $("x-" + k).value = 0; $("rPaid").value = 0; $("rKoma").value = 1; showErrors("recErr", []); }
+  function startRecEdit(i) {
+    const r = data.records[i]; if (!r) return;
+    editingRec = i; showTab("record");
+    $("rDate").value = r.date; $("rWp").value = r.workplaceId; $("rKoma").value = r.koma; $("rPaid").value = r.paidMinutes;
+    for (const k of Object.keys(L.EXTRA_KINDS)) $("x-" + k).value = r.extra[k] || 0;
+    $("recTitle").textContent = "記録を直す（" + md(r.date) + "）"; $("addRec").textContent = "保存する"; $("cancelRec").hidden = false; showErrors("recErr", []); renderPreview();
+  }
+  function endRecEdit() {
+    editingRec = null; clearRecForm(); autoDate = today(); $("rDate").value = autoDate;
+    $("recTitle").textContent = "今日の記録"; $("addRec").textContent = "記録する"; $("cancelRec").hidden = true; renderPreview();
+  }
+  $("cancelRec").onclick = () => { endRecEdit(); showTab("month"); };
+  $("addRec").onclick = async () => {
+    const input = readRecord();
+    const wp = data.workplaces.find((w) => w.id === input.workplaceId);
+    const errs = L.validateRecord(input, wp);
+    showErrors("recErr", errs); if (errs.length) { $("recErr").scrollIntoView({ block: "center" }); return; }
+    const extra = {}; for (const k of Object.keys(L.EXTRA_KINDS)) extra[k] = L.parseNum(input.extra[k]);
+    const old = editingRec != null ? data.records[editingRec] : null;
+    // 直すとき、勤務先が同じなら、そのときの単価のままにする
+    const rates = old && old.workplaceId === wp.id && old.rates ? old.rates : L.rateOf({}, wp);
+    const rec = { rates, workplaceId: wp.id, date: input.date, koma: L.parseNum(input.koma), extra, paidMinutes: L.parseNum(input.paidMinutes) };
+    const dup = data.records.some((r, i) => i !== editingRec && r.workplaceId === rec.workplaceId && r.date === rec.date);
+    if (dup && !await ask(md(rec.date) + " の " + wp.name + " の記録は、すでにあります。もう1件足しますか？（同じ日の交通費は1回だけ数えます）", { yes: "足す" })) return;
+    if (old) data.records[editingRec] = rec; else data.records.push(rec);
+    save();
+    const wasEdit = !!old;
+    if (wasEdit) endRecEdit(); else clearRecForm();
+    if ($("mWp").value !== ALL) $("mWp").value = rec.workplaceId;
+    fillMonths(rec.date.slice(0, 7)); render();
+    if (wasEdit) { showTab("month"); notify("直しました"); }
+    else $("recDone").textContent = "記録しました：" + md(rec.date) + "　" + rec.koma + "コマ・授業外 " + L.hm(L.extraMinutes(rec));
+  };
+  $("mWp").onchange = render; $("mMonth").onchange = render;
+  $("copy").onclick = () => copyText($("report").value);
+  $("csvMonth").onclick = () => {
+    const isAll = $("mWp").value === ALL, month = $("mMonth").value;
+    const wps = isAll ? data.workplaces : data.workplaces.filter((w) => w.id === $("mWp").value);
+    saveFile("koma-note-" + month + ".csv", "﻿" + L.recordsCsv(wps, data.records, month), "text/csv");
+  };
+  $("csvAll").onclick = () => {
+    if (!data.records.length) { notify("まだ記録がありません"); return; }
+    saveFile("koma-note-all-" + today() + ".csv", "﻿" + L.recordsCsv(data.workplaces, data.records), "text/csv");
+  };
+  $("export").onclick = () => saveFile("koma-note-" + today() + ".json", JSON.stringify(data, null, 2), "application/json");
+  async function restore(text, from) {
+    let d;
+    try { d = L.normalizeData(JSON.parse(text)); } catch (err) { notify("読み込めない" + from + "です"); return false; }
+    if (!await ask("今のデータを、読み込んだデータで置き換えますか？（勤務先 " + d.workplaces.length + " 件・記録 " + d.records.length + " 件）", { yes: "置き換える" })) return false;
+    data = d; $("minWage").value = data.minWage; if (editingRec != null) endRecEdit(); if (editingId) endEdit();
+    save(); render(); notify("戻しました"); return true;
+  }
+  $("import").onchange = (e) => {
+    const f = e.target.files[0]; e.target.value = ""; // 同じファイルをもう一度選べるように
+    if (f) f.text().then((t) => restore(t, "ファイル"));
+  };
+  $("pasteLoad").onclick = async () => { if (await restore($("pasteBox").value, "データ")) $("pasteBox").value = ""; };
+
+  // https で公開したときだけ、オフライン用の仕組みを登録する
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+  try { render(); } catch (e) { console.error(e); }
+  showTab(data.workplaces.length ? "record" : "setup");
+})();
+</script>
+</body>
+</html>

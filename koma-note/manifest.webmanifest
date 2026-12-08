@@ -1,0 +1,16 @@
+{
+  "name": "コマ給ノート",
+  "short_name": "コマ給ノート",
+  "description": "塾講師のコマ数と授業外の時間を記録して、実質時給を確かめるノート",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f4fa",
+  "theme_color": "#4a3f8f",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
